@@ -1,0 +1,13 @@
+
+{
+  "name": "lovense-chatgpt",
+  "version": "1.0.0",
+  "description": "Lovense ChatGPT Bridge",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
