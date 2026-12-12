@@ -27,18 +27,16 @@ app.get("/health", (req, res) => {
   res.json({ status: "online" });
 });
 
-// Lovense Remote callback
+// Lovense callback
 app.post("/api/lovense/callback", (req, res) => {
-  const data = req.body;
-
-  if (data.uid !== UID) {
-    return res.status(403).json({ error: "Invalid user" });
-  }
+  const data = req.body || {};
 
   remote = {
     uid: data.uid,
-    appType: data.appType,
-    platform: data.platform,
+    domain: data.domain,
+    httpPort: data.httpPort,
+    wsPort: data.wsPort,
+    httpsPort: data.httpsPort,
     toys: data.toys || {},
     connected: true
   };
@@ -46,11 +44,11 @@ app.post("/api/lovense/callback", (req, res) => {
   res.json({ code: 200, message: "OK" });
 });
 
-// Generate Lovense connection QR
+// Generate Lovense QR code
 app.post("/api/lovense/qr", authorize, async (req, res) => {
   try {
     if (!TOKEN || !UID) {
-      return res.status(500).json({ error: "Missing configuration" });
+      return res.status(500).json({ error: "Missing Lovense settings" });
     }
 
     const response = await fetch(
@@ -62,35 +60,40 @@ app.post("/api/lovense/qr", authorize, async (req, res) => {
           token: TOKEN,
           uid: UID,
           uname: "My Hush 2",
+          utoken: SECRET,
           v: 2
         })
       }
     );
 
     const result = await response.json();
-    res.json(result);
+    res.status(response.status).json(result);
   } catch (error) {
-    res.status(500).json({ error: "Lovense connection failed" });
+    res.status(500).json({ error: error.message });
   }
 });
 
-// Control Hush 2
+// Check connection
+app.get("/api/lovense/status", authorize, (req, res) => {
+  res.json({
+    connected: !!remote,
+    remote: remote
+  });
+});
+
+// Control Lovense toy
 app.post("/api/lovense/command", authorize, async (req, res) => {
   try {
     const { strength, timeSec, stop } = req.body;
 
     if (!TOKEN || !UID) {
-      return res.status(500).json({ error: "Missing configuration" });
+      return res.status(500).json({ error: "Missing Lovense settings" });
     }
 
-    const level = Number(strength);
-    const duration = Number(timeSec);
+    const duration = Number(timeSec || 5);
+    const level = Math.max(0, Math.min(20, Number(strength || 0)));
 
-    if (!stop && (!Number.isInteger(level) || level < 0 || level > 20)) {
-      return res.status(400).json({ error: "Invalid strength" });
-    }
-
-    if (!stop && (!Number.isFinite(duration) || duration < 2 || duration > 60)) {
+    if (!stop && (!Number.isFinite(duration) || duration < 1)) {
       return res.status(400).json({ error: "Invalid duration" });
     }
 
@@ -100,7 +103,7 @@ app.post("/api/lovense/command", authorize, async (req, res) => {
       command: "Function",
       action: stop ? "Stop" : `Vibrate:${level}`,
       timeSec: stop ? 0 : duration,
-      apiVer: 1
+      apiVer: 2
     };
 
     const response = await fetch(
@@ -113,9 +116,9 @@ app.post("/api/lovense/command", authorize, async (req, res) => {
     );
 
     const result = await response.json();
-    res.json(result);
+    res.status(response.status).json(result);
   } catch (error) {
-    res.status(500).json({ error: "Command failed" });
+    res.status(500).json({ error: error.message });
   }
 });
 
